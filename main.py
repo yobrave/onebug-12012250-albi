@@ -1,25 +1,24 @@
-"""Standup alibi builder: validates the one-line entry and stages it for the gate."""
 import json
 import os
 from pathlib import Path
 
-LIMIT = 180
+CONFIG = {"cap": 180, "source": "entry.txt", "result": "entry.txt", "run": "albi-r2-1202"}
 
+def fetch_alibi():
+    root = Path(__file__).resolve().parent
+    text = (root / CONFIG["source"]).read_text(encoding="utf-8").strip()
+    if not text:
+        raise ValueError("empty alibi")
+    return text
 
-def stage():
-    src = Path(__file__).resolve().parent / "entry.txt"
-    raw = src.read_bytes()
-    stripped = raw.decode("utf-8").strip()
-    if not stripped:
-        raise SystemExit("entry is blank")
-    if len(stripped) > LIMIT:
-        raise SystemExit("entry over limit: %d" % len(stripped))
-    dest = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    dest.mkdir(parents=True, exist_ok=True)
-    body = stripped.encode("utf-8")
-    (dest / "entry.txt").write_bytes(body)
-    print(json.dumps({"stage": "ok", "chars": len(stripped), "bytes": len(body),
-                      "limit": LIMIT, "alibi_head": stripped[:14]}))
+def deliver(text):
+    base = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    base.mkdir(parents=True, exist_ok=True)
+    (base / CONFIG["result"]).write_text(text + "\n", encoding="utf-8")
 
-
-stage()
+alibi = fetch_alibi()
+too_long = len(alibi) > CONFIG["cap"]
+if too_long:
+    raise SystemExit("alibi over cap")
+deliver(alibi)
+print(json.dumps({"state": "delivered", "alibi_chars": len(alibi), "cap": CONFIG["cap"]}))
